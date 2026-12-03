@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>Thillai Events</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#152238">
+<link rel="icon" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Thillai Events">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --navy:#152238; --navy-soft:#243352;
+    --booked:#2e8b57; --booked-soft:#e1f3e8;
+    --enq:#d98a1f; --enq-soft:#fdf2df;
+    --bg:#eef0f3; --paper:#ffffff; --line:#e6e8ec;
+    --text:#181d27; --text-soft:#6b7280;
+    --danger:#c1483f; --danger-soft:#fdf1ed;
+    --hover:#f7f8fa; --input:#ffffff;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --navy:#7d9bd4; --navy-soft:#5b7ab3;
+      --booked:#3fae78; --booked-soft:#173327;
+      --enq:#f0a63c; --enq-soft:#3a2d16;
+      --bg:#0f1420; --paper:#182238; --line:#2b3550;
+      --text:#e8ecf5; --text-soft:#93a0bc;
+      --danger:#e2685c; --danger-soft:#3a2420;
+      --hover:#202b45; --input:#141d30;
+      color-scheme:dark;
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;
+    padding-bottom:env(safe-area-inset-bottom,0px);}
+  button{font-family:inherit;cursor:pointer;}
+  .hidden{display:none !important;}
+
+  /* ---------- login ---------- */
+  .login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;}
+  .login-card{width:100%;max-width:360px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:26px 22px;}
+  .login-card h1{font-family:'Manrope',sans-serif;font-size:20px;margin:0 0 4px;color:var(--text);}
+  .login-card p{margin:0 0 18px;color:var(--text-soft);font-size:13px;}
+  .field{margin-bottom:12px;}
+  .field label{display:block;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--text-soft);margin-bottom:5px;}
+  .field input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--input);color:var(--text);font-size:15px;}
+  .btn-primary{width:100%;padding:12px;border:0;border-radius:10px;background:var(--navy-soft);color:#fff;font-weight:700;font-size:15px;}
+  .login-err{color:var(--danger);font-size:12.5px;min-height:18px;margin-top:10px;}
+
+  /* ---------- header ---------- */
+  .hero{background:var(--navy-soft);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px 16px;}
+  body:not(.x) .hero{background:linear-gradient(160deg,#152238,#243352);}
+  .hero-top{display:flex;justify-content:space-between;align-items:center;max-width:720px;margin:0 auto;}
+  .hero-title{font-family:'Manrope',sans-serif;font-weight:800;font-size:18px;}
+  .hero-sub{font-size:11.5px;color:#aab6cf;margin-top:2px;}
+  .hero-actions{display:flex;gap:8px;}
+  .icon-btn{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:10px;padding:8px 11px;font-size:13px;font-weight:600;}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:720px;margin:14px auto 0;}
+  .stat{background:rgba(255,255,255,.1);border-radius:12px;padding:10px;}
+  .stat .l{font-family:'Manrope',sans-serif;font-size:9.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#c3cbdb;}
+  .stat .v{font-family:'Manrope',sans-serif;font-weight:800;font-size:20px;margin-top:3px;}
+  .stat .s{font-size:10px;color:#9aa5bd;margin-top:1px;}
+  .stat.b .v{color:#6fe0a0;} .stat.e .v{color:#ffc46b;} .stat.c .v{color:#ff9d92;}
+
+  /* ---------- tabs ---------- */
+  .tabs{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 12px 6px;}
+  .tabs-in{display:flex;gap:6px;max-width:720px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:4px;}
+  .tab{flex:1;border:0;background:transparent;color:var(--text-soft);padding:10px 4px;border-radius:10px;font-weight:700;font-size:13px;}
+  .tab .n{display:inline-block;min-width:20px;padding:1px 6px;border-radius:20px;font-size:11px;margin-left:4px;background:var(--hover);color:var(--text-soft);}
+  .tab.active{color:#fff;}
+  .tab.active[data-tab="booked"]{background:var(--booked);}
+  .tab.active[data-tab="enquiry"]{background:var(--enq);}
+  .tab.active[data-tab="calendar"]{background:var(--navy-soft);}
+  .tab.active .n{background:rgba(255,255,255,.25);color:#fff;}
+
+  .wrap{max-width:720px;margin:0 auto;padding:6px 12px 40px;}
+  .controls{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px;}
+  .search{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--input);color:var(--text);font-size:14px;}
+  .chips{display:flex;gap:6px;}
+  .chip{border:1px solid var(--line);background:var(--paper);color:var(--text-soft);padding:6px 13px;border-radius:20px;font-size:12px;font-weight:600;}
+  .chip.active{background:var(--navy-soft);border-color:var(--navy-soft);color:#fff;}
+  .count{font-size:11.5px;color:var(--text-soft);margin:8px 2px;}
+
+  .month-h{font-family:'Manrope',sans-serif;font-weight:800;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--text-soft);margin:16px 2px 8px;}
+
+  /* ---------- event card ---------- */
+  .card{display:flex;gap:12px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:9px;}
+  .datebox{width:54px;flex-shrink:0;border-radius:11px;text-align:center;padding:7px 2px;}
+  .datebox.booked{background:var(--booked-soft);color:var(--booked);}
+  .datebox.enquiry{background:var(--enq-soft);color:var(--enq);}
+  .datebox .d{font-family:'Manrope',sans-serif;font-weight:800;font-size:19px;line-height:1.1;}
+  .datebox .d.small{font-size:14px;}
+  .datebox .m{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-top:2px;}
+  .datebox .w{font-size:9.5px;opacity:.8;margin-top:1px;}
+  .body{flex:1;min-width:0;}
+  .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline;}
+  .name{font-family:'Manrope',sans-serif;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;}
+  .amt{font-family:'Manrope',sans-serif;font-weight:800;font-size:14px;white-space:nowrap;}
+  .meta{font-size:12px;color:var(--text-soft);margin-top:3px;}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;align-items:center;}
+  .tag{font-family:'Manrope',sans-serif;font-size:9.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;padding:3px 8px;border-radius:20px;background:var(--hover);color:var(--text-soft);}
+  .tag.today{background:var(--navy-soft);color:#fff;}
+  .tag.soon{background:var(--booked-soft);color:var(--booked);}
+  .tag.clash{background:var(--danger);color:#fff;}
+  .tag.settled{background:var(--booked-soft);color:var(--booked);}
+  .tag.bal{background:var(--danger-soft);color:var(--danger);}
+  .tag.enq{background:var(--enq-soft);color:var(--enq);}
+  .tag.nodate{background:var(--danger-soft);color:var(--danger);}
+  .acts{display:flex;gap:14px;margin-top:8px;}
+  .acts a{font-size:12.5px;font-weight:700;text-decoration:none;color:var(--navy);}
+  .acts a.wa{color:#2fae5f;}
+  .empty{text-align:center;padding:44px 16px;border:1px dashed var(--line);border-radius:14px;color:var(--text-soft);}
+  .empty b{display:block;font-family:'Manrope',sans-serif;font-size:15px;color:var(--text);margin-bottom:5px;}
+
+  /* ---------- calendar ---------- */
+  .cal{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:8px;}
+  .cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .cal-head .t{font-family:'Manrope',sans-serif;font-weight:800;font-size:15px;}
+  .cal-head button{border:1px solid var(--line);background:var(--paper);color:var(--text);border-radius:10px;width:36px;height:34px;font-size:16px;}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+  .dow{font-size:10px;font-weight:700;text-align:center;color:var(--text-soft);padding:4px 0;}
+  .day{aspect-ratio:1/1.05;border:1px solid transparent;border-radius:10px;background:var(--hover);color:var(--text);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600;padding:0;}
+  .day.blank{background:transparent;}
+  .day.today{border-color:var(--navy-soft);}
+  .day.sel{background:var(--navy-soft);color:#fff;}
+  .dots{display:flex;gap:3px;height:6px;}
+  .dot{width:6px;height:6px;border-radius:50%;}
+  .dot.b{background:var(--booked);} .dot.e{background:var(--enq);}
+  .day.sel .dot.b,.day.sel .dot.e{box-shadow:0 0 0 1.5px #fff;}
+  .legend{display:flex;gap:14px;font-size:11px;color:var(--text-soft);margin:10px 2px 0;}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;}
+  .sec-h{font-family:'Manrope',sans-serif;font-weight:800;font-size:12px;letter-spacing:.8px;text-transform:uppercase;margin:16px 2px 8px;display:flex;align-items:center;gap:8px;}
+  .sec-h.b{color:var(--booked);} .sec-h.e{color:var(--enq);}
+  .free{padding:14px;border:1px dashed var(--line);border-radius:12px;color:var(--text-soft);font-size:12.5px;text-align:center;}
+  .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;}
+  .toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen" class="login hidden">
+  <div class="login-card">
+    <h1>Thillai Events</h1>
+    <p>Sign in with your billing account to see booked events and enquiries.</p>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" inputmode="email"></div>
+    <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password"></div>
+    <button class="btn-primary" id="loginBtn" onclick="doLogin()">Sign In</button>
+    <div class="login-err" id="loginErr"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appScreen" class="hidden">
+  <div class="hero">
+    <div class="hero-top">
+      <div>
+        <div class="hero-title">Thillai Events</div>
+        <div class="hero-sub" id="heroSub">Booked events &amp; enquiries</div>
+      </div>
+      <div class="hero-actions">
+        <button class="icon-btn" onclick="loadData(true)">↻ Refresh</button>
+        <button class="icon-btn" onclick="doLogout()">Sign out</button>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat b"><div class="l">Booked</div><div class="v" id="stBooked">0</div><div class="s">upcoming events</div></div>
+      <div class="stat e"><div class="l">Enquiries</div><div class="v" id="stEnq">0</div><div class="s">upcoming dates</div></div>
+      <div class="stat c"><div class="l">Clashes</div><div class="v" id="stClash">0</div><div class="s">enquiry on booked date</div></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tabs-in">
+      <button class="tab active" data-tab="booked" onclick="setTab('booked')">Booked<span class="n" id="nBooked">0</span></button>
+      <button class="tab" data-tab="enquiry" onclick="setTab('enquiry')">Enquiries<span class="n" id="nEnq">0</span></button>
+      <button class="tab" data-tab="calendar" onclick="setTab('calendar')">Calendar</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div id="listView">
+      <div class="controls">
+        <input class="search" id="search" placeholder="Search client, venue or date…" oninput="render()">
+        <div class="chips">
+          <button class="chip active" data-range="upcoming" onclick="setRange('upcoming')">Upcoming</button>
+          <button class="chip" data-range="past" onclick="setRange('past')">Past</button>
+          <button class="chip" data-range="all" onclick="setRange('all')">All</button>
+        </div>
+      </div>
+      <div class="count" id="listCount"></div>
+      <div id="list"></div>
+    </div>
+    <div id="calView" class="hidden"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================== SUPABASE (same project as Thillai Billing) =====================
+const SUPABASE_URL = 'https://adtkraowryiitwxyarcv.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkdGtyYW93cnlpaXR3eHlhcmN2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM2NjU0NDQsImV4cCI6MjA5OTI0MTQ0NH0.rZUumTrZPGpdXWr7gJouIHZXWJZRnAc1EhjK6i4GiYY';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ===================== HELPERS =====================
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => '₹' + Math.round(n).toLocaleString('en-IN');
+const MON = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const MONTH_FULL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MON_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
+function dayKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function today0(){ const n=new Date(); return new Date(n.getFullYear(),n.getMonth(),n.getDate()); }
+
+// Invoice total / balance (same maths as the billing app)
+function num(v){ return parseFloat((v||'').toString().replace(/,/g,'')) || 0; }
+function summary(data){
+  let total = 0;
+  (data.items||[]).forEach(it=>{
+    let sub = 0;
+    (it.subs||[]).forEach(s=>{ sub += (parseFloat(s.qty)||0) * num(s.rate); });
+    total += (parseFloat(it.qty)||0) * num(it.rate) + sub;
+  });
+  let disc = 0; (data.discounts||[]).forEach(d=>{ disc += num(d.amount); });
+  let adv = 0; (data.advances||[]).forEach(a=>{ adv += num(a.amount); });
+  const net = total - disc;
+  return { total: net, advance: adv, balance: net - adv };
+}
+
+// ===================== EVENT DATE PARSER =====================
+// The event date is free text, always read day-first. Handles e.g.
+//   11/12/2026   11&12/11/2026   11/nov/2026   11 & 12 Jul 2026
+//   30 Nov 2026  Nov 30, 2026    25/11/2026 & 26/11/2026   11-13 Nov 2026
+// Returns every event day (sorted), so multi-day events block each day.
+function monIdx(tok){
+  tok = String(tok).toLowerCase();
+  if(/^\d+$/.test(tok)){ const n = +tok; return (n>=1 && n<=12) ? n-1 : -1; }
+  return MON.indexOf(tok.slice(0,3));
+}
+function parseEventDays(str){
+  str = String(str || '').trim();
+  if(!str) return [];
+  const days = new Map();
+  const add = (y,m,d)=>{
+    if(y < 100) y += 2000;
+    const dt = new Date(y, m, d);
+    if(dt.getFullYear()===y && dt.getMonth()===m && dt.getDate()===d) days.set(dayKey(dt), dt);
+  };
+  const addDays = (nums, conns, y, m)=>{
+    for(let i=0;i<nums.length;i++){
+      const isRange = i < conns.length && /^(to|-|–)$/i.test(conns[i]) && i+1 < nums.length;
+      if(isRange){ for(let d=nums[i]; d<=nums[i+1]; d++) add(y,m,d); }
+      else add(y,m,nums[i]);
+    }
+  };
+  // day[s] + month (number or name) + year
+  let re = /((?:\d{1,2}\s*(?:&|,|and|to|-|–)\s*)*)(\d{1,2})(?:st|nd|rd|th)?[\s\/\-.,]+(\d{1,2}|[a-z]{3,9})[\s\/\-.,]+(\d{2,4})\b/gi, m;
+  while((m = re.exec(str))){
+    const mi = monIdx(m[3]);
+    if(mi < 0) continue;
+    const nums = [], conns = [];
+    const pre = /(\d{1,2})\s*(&|,|and|to|-|–)/gi; let p;
+    while((p = pre.exec(m[1]))){ nums.push(+p[1]); conns.push(p[2]); }
+    nums.push(+m[2]);
+    addDays(nums, conns, +m[4], mi);
+  }
+  // month name first: "Nov 30, 2026", "Nov 11 & 12, 2026"
+  if(!days.size){
+    re = /\b([a-z]{3,9})\.?\s*(\d{1,2})(?:\s*(&|,|and|to|-|–)\s*(\d{1,2}))?,?\s*(\d{4})\b/gi;
+    while((m = re.exec(str))){
+      const mi = monIdx(m[1]);
+      if(mi < 0 || /^\d+$/.test(m[1])) continue;
+      const nums = [+m[2]], conns = [];
+      if(m[4]){ nums.push(+m[4]); conns.push(m[3]); }
+      addDays(nums, conns, +m[5], mi);
+    }
+  }
+  if(!days.size){
+    const d = new Date(str);
+    if(!isNaN(d.getTime())) add(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  return [...days.values()].sort((a,b)=>a-b);
+}
+
+// ===================== STATE =====================
+let events = [];          // all non-deleted invoices/quotations, parsed
+let tab = 'booked';       // booked | enquiry | calendar
+let range = 'upcoming';   // upcoming | past | all
+let calMonth = new Date(); calMonth.setDate(1);
+let calSel = dayKey(today0());
+let bookedByDay = new Map(); // dayKey -> [event]
+
+function buildEvents(rows){
+  events = [];
+  rows.forEach(r=>{
+    const d = r.data || {};
+    if(d.deletedAt) return;
+    const days = parseEventDays(d.eventDate);
+    events.push({
+      id: r.id, data: d, kind: d.kind === 'quote' ? 'enquiry' : 'booked',
+      days, start: days[0] || null, end: days[days.length-1] || null,
+      sum: summary(d)
+    });
+  });
+  bookedByDay = new Map();
+  events.filter(e=>e.kind==='booked').forEach(e=>{
+    e.days.forEach(d=>{
+      const k = dayKey(d);
+      if(!bookedByDay.has(k)) bookedByDay.set(k, []);
+      bookedByDay.get(k).push(e);
+    });
+  });
+  events.forEach(e=>{
+    e.clashWith = [];
+    if(e.kind === 'enquiry'){
+      const seen = new Set();
+      e.days.forEach(d=>{ (bookedByDay.get(dayKey(d))||[]).forEach(b=>{ if(!seen.has(b.id)){ seen.add(b.id); e.clashWith.push(b); } }); });
+    }
+  });
+}
+
+async function loadData(manual){
+  try{
+    const { data, error } = await sb.from('invoices').select('id, data, updated_at').order('updated_at', { ascending:false });
+    if(error) throw error;
+    buildEvents(data || []);
+    $('heroSub').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+    if(manual) toast('Refreshed');
+  }catch(e){
+    console.error(e);
+    toast('Could not load data — check connection');
+  }
+  render();
+}
+
+// ===================== RENDER =====================
+const isUpcoming = e => e.end && e.end >= today0();
+function pickList(kind){
+  const t0 = today0();
+  let list = events.filter(e => e.kind === kind);
+  const q = $('search').value.trim().toLowerCase();
+  if(q){
+    list = list.filter(e=>{
+      const d = e.data;
+      return ((d.contactName||'')+' '+(d.venueName||'')+' '+(d.eventDate||'')+' '+(d.phoneNo||'')).toLowerCase().includes(q);
+    });
+  }
+  const dated = list.filter(e => e.start), nodate = list.filter(e => !e.start);
+  let shown;
+  if(range === 'upcoming') shown = dated.filter(e => e.end >= t0).sort((a,b)=>a.start-b.start);
+  else if(range === 'past') shown = dated.filter(e => e.end < t0).sort((a,b)=>b.start-a.start);
+  else shown = dated.sort((a,b)=>a.start-b.start);
+  return { shown, nodate: range === 'past' ? [] : nodate };
+}
+
+function dateBox(e){
+  if(!e.start) return `<div class="datebox ${e.kind}"><div class="d small">—</div><div class="m">No date</div></div>`;
+  const s = e.start, en = e.end;
+  const multi = dayKey(s) !== dayKey(en);
+  let dTxt = String(s.getDate()), mTxt = MON_SHORT[s.getMonth()];
+  if(multi){
+    if(s.getMonth() === en.getMonth() && s.getFullYear() === en.getFullYear()) dTxt = s.getDate() + '–' + en.getDate();
+    else { dTxt = s.getDate() + '–' + en.getDate(); mTxt = MON_SHORT[s.getMonth()] + '/' + MON_SHORT[en.getMonth()]; }
+  }
+  const wTxt = multi ? '' : WD[s.getDay()];
+  return `<div class="datebox ${e.kind}"><div class="d${multi?' small':''}">${dTxt}</div><div class="m">${mTxt}</div><div class="w">${wTxt || s.getFullYear()}</div></div>`;
+}
+
+function whenTag(e){
+  if(!e.start) return '<span class="tag nodate">Date not readable</span>';
+  const t0 = today0();
+  if(e.end < t0) return '<span class="tag">Done</span>';
+  if(e.start <= t0 && e.end >= t0) return '<span class="tag today">Today</span>';
+  const diff = Math.round((e.start - t0) / 86400000);
+  if(diff === 1) return '<span class="tag soon">Tomorrow</span>';
+  return `<span class="tag soon">in ${diff}d</span>`;
+}
+
+function phoneDigits(p){ let d = String(p||'').replace(/\D/g,''); if(d.length === 10) d = '91' + d; return d; }
+
+function cardHTML(e){
+  const d = e.data;
+  const name = esc(d.contactName) || 'Untitled client';
+  const venue = esc(d.venueName) || 'No venue set';
+  const evTxt = esc(d.eventDate) || '';
+  let tags = whenTag(e);
+  let amtLine = fmt(e.sum.total);
+  if(e.kind === 'booked'){
+    tags += e.sum.balance <= 0 ? '<span class="tag settled">Fully paid</span>' : `<span class="tag bal">Balance ${fmt(e.sum.balance)}</span>`;
+  } else {
+    tags += '<span class="tag enq">Enquiry</span>';
+    if(e.clashWith.length){
+      const names = e.clashWith.map(b => esc(b.data.contactName || 'a booking')).slice(0,2).join(', ');
+      tags += `<span class="tag clash">Date booked: ${names}</span>`;
+    }
+  }
+  const ph = phoneDigits(d.phoneNo);
+  let acts = '';
+  if(ph){
+    const msg = e.kind === 'enquiry'
+      ? `Hi ${d.contactName||''}, following up on your enquiry${d.eventDate ? ' for ' + d.eventDate : ''} with Thillai Decors and Events. Please let us know if you would like to confirm.`
+      : `Hi ${d.contactName||''}, this is Thillai Decors and Events regarding your event${d.eventDate ? ' on ' + d.eventDate : ''}.`;
+    acts = `<div class="acts"><a href="tel:+${ph}">📞 Call</a><a class="wa" href="https://wa.me/${ph}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 WhatsApp</a></div>`;
+  }
+  return `<div class="card">${dateBox(e)}<div class="body">
+    <div class="top"><div class="name">${name}</div><div class="amt">${amtLine}</div></div>
+    <div class="meta">${venue}${evTxt ? ' · ' + evTxt : ''}${d.invNumber ? ' · ' + esc(d.invNumber) : ''}</div>
+    <div class="tags">${tags}</div>${acts}</div></div>`;
+}
+
+function renderList(){
+  const { shown, nodate } = pickList(tab);
+  const label = tab === 'booked' ? 'booked event' : 'enquiry';
+  const total = shown.length + nodate.length;
+  const n = shown.length;
+  $('listCount').textContent = n + ' ' + label + (n === 1 ? '' : (tab==='booked' ? 's' : ' dates')) + (range==='upcoming' ? ' upcoming' : range==='past' ? ' past' : '') + (nodate.length ? ' · ' + nodate.length + ' without a readable date' : '');
+  if(!total){
+    $('list').innerHTML = `<div class="empty"><b>${tab==='booked' ? 'No booked events' : 'No enquiries'}</b>${tab==='booked' ? 'Confirmed invoices with an event date show here.' : 'Quotations with an event date show here.'}</div>`;
+    return;
+  }
+  let html = '', lastKey = '';
+  shown.forEach(e=>{
+    const k = e.start.getFullYear() + '-' + e.start.getMonth();
+    if(k !== lastKey){ html += `<div class="month-h">${MONTH_FULL[e.start.getMonth()]} ${e.start.getFullYear()}</div>`; lastKey = k; }
+    html += cardHTML(e);
+  });
+  if(nodate.length){
+    html += `<div class="month-h">No readable event date</div>` + nodate.map(cardHTML).join('');
+  }
+  $('list').innerHTML = html;
+}
+
+function renderCalendar(){
+  const y = calMonth.getFullYear(), mo = calMonth.getMonth();
+  const first = new Date(y, mo, 1).getDay();
+  const dim = new Date(y, mo+1, 0).getDate();
+  const enqByDay = new Map();
+  events.filter(e=>e.kind==='enquiry').forEach(e=>e.days.forEach(d=>{
+    const k = dayKey(d); if(!enqByDay.has(k)) enqByDay.set(k, []); enqByDay.get(k).push(e);
+  }));
+  const tk = dayKey(today0());
+  let cells = WD.map(w=>`<div class="dow">${w}</div>`).join('');
+  for(let i=0;i<first;i++) cells += '<div class="day blank"></div>';
+  for(let d=1; d<=dim; d++){
+    const k = y + '-' + String(mo+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+    const b = (bookedByDay.get(k)||[]).length, en = (enqByDay.get(k)||[]).length;
+    cells += `<button class="day${k===tk?' today':''}${k===calSel?' sel':''}" onclick="selDay('${k}')">${d}<span class="dots">${b?'<span class="dot b"></span>':''}${en?'<span class="dot e"></span>':''}</span></button>`;
+  }
+  const selBooked = bookedByDay.get(calSel) || [];
+  const selEnq = enqByDay.get(calSel) || [];
+  const [sy,sm,sd] = calSel.split('-').map(Number);
+  const selDate = new Date(sy, sm-1, sd);
+  const selLbl = WD[selDate.getDay()] + ', ' + sd + ' ' + MON_SHORT[sm-1] + ' ' + sy;
+  $('calView').innerHTML = `
+    <div class="cal">
+      <div class="cal-head"><button onclick="shiftMonth(-1)">‹</button><div class="t">${MONTH_FULL[mo]} ${y}</div><button onclick="shiftMonth(1)">›</button></div>
+      <div class="cal-grid">${cells}</div>
+      <div class="legend"><span><i style="background:var(--booked)"></i>Booked</span><span><i style="background:var(--enq)"></i>Enquiry</span></div>
+    </div>
+    <div class="month-h" style="margin-top:18px">${selLbl}</div>
+    <div class="sec-h b">Booked (${selBooked.length})</div>
+    ${selBooked.length ? selBooked.map(cardHTML).join('') : '<div class="free">No booked event — date is free</div>'}
+    <div class="sec-h e">Enquiries (${selEnq.length})</div>
+    ${selEnq.length ? selEnq.map(cardHTML).join('') : '<div class="free">No enquiry for this date</div>'}`;
+}
+
+function render(){
+  const t0 = today0();
+  const bUp = events.filter(e=>e.kind==='booked' && e.end && e.end >= t0);
+  const eUp = events.filter(e=>e.kind==='enquiry' && e.end && e.end >= t0);
+  $('stBooked').textContent = bUp.length;
+  $('stEnq').textContent = eUp.length;
+  $('stClash').textContent = eUp.filter(e=>e.clashWith.length).length;
+  $('nBooked').textContent = bUp.length;
+  $('nEnq').textContent = eUp.length;
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('active', b.dataset.range === range));
+  const isCal = tab === 'calendar';
+  $('listView').classList.toggle('hidden', isCal);
+  $('calView').classList.toggle('hidden', !isCal);
+  if(isCal) renderCalendar(); else renderList();
+}
+
+function setTab(t){ tab = t; render(); window.scrollTo({top:0}); }
+function setRange(r){ range = r; render(); }
+function shiftMonth(n){ calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth()+n, 1); renderCalendar(); }
+function selDay(k){ calSel = k; renderCalendar(); }
+
+// ===================== AUTH =====================
+function showLogin(){ $('appScreen').classList.add('hidden'); $('loginScreen').classList.remove('hidden'); }
+function showApp(){ $('loginScreen').classList.add('hidden'); $('appScreen').classList.remove('hidden'); }
+
+async function approvedOrBlock(){
+  try{
+    const { data:{ user } } = await sb.auth.getUser();
+    if(!user) return false;
+    const { data, error } = await sb.from('profiles').select('approved, rejected').eq('id', user.id).maybeSingle();
+    if(!error && data && data.approved === false){
+      await sb.auth.signOut();
+      $('loginErr').textContent = data.rejected ? 'Your account was not approved. Contact your admin.' : 'Your account is waiting for admin approval.';
+      return false;
+    }
+  }catch(e){ console.error(e); }
+  return true;
+}
+
+async function doLogin(){
+  const email = $('email').value.trim(), password = $('password').value;
+  $('loginErr').textContent = '';
+  if(!email || !password){ $('loginErr').textContent = 'Enter email and password.'; return; }
+  $('loginBtn').disabled = true; $('loginBtn').textContent = 'Signing in…';
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  $('loginBtn').disabled = false; $('loginBtn').textContent = 'Sign In';
+  if(error){ $('loginErr').textContent = error.message; return; }
+  if(!(await approvedOrBlock())){ showLogin(); return; }
+  showApp(); await loadData();
+}
+async function doLogout(){ await sb.auth.signOut(); events = []; showLogin(); }
+
+async function init(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if(!session){ showLogin(); return; }
+  if(!(await approvedOrBlock())){ showLogin(); return; }
+  showApp(); await loadData();
+}
+$('password').addEventListener('keydown', e=>{ if(e.key === 'Enter') doLogin(); });
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && !$('appScreen').classList.contains('hidden')) loadData(); });
+if('serviceWorker' in navigator){ window.addEventListener('load', ()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
+init();
+</script>
+</body>
+</html>
