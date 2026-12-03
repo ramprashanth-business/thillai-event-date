@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="muhurtham.js"></script>
 <style>
   :root{
     --navy:#152238; --navy-soft:#243352;
@@ -23,6 +24,7 @@
     --bg:#eef0f3; --paper:#ffffff; --line:#e6e8ec;
     --text:#181d27; --text-soft:#6b7280;
     --danger:#c1483f; --danger-soft:#fdf1ed;
+    --mu:#b4261c; --mu-soft:#fdeceb;
     --hover:#f7f8fa; --input:#ffffff;
     color-scheme:light;
   }
@@ -34,6 +36,7 @@
       --bg:#0f1420; --paper:#182238; --line:#2b3550;
       --text:#e8ecf5; --text-soft:#93a0bc;
       --danger:#e2685c; --danger-soft:#3a2420;
+      --mu:#ff8f84; --mu-soft:#3d2321;
       --hover:#202b45; --input:#141d30;
       color-scheme:dark;
     }
@@ -133,6 +136,14 @@
   .day.blank{background:transparent;}
   .day.today{border-color:var(--navy-soft);}
   .day.sel{background:var(--navy-soft);color:#fff;}
+  .day{position:relative;}
+  .day.mu{background:var(--mu-soft);color:var(--mu);font-weight:800;}
+  .day.mu.sel{background:var(--navy-soft);color:#fff;}
+  .day .mub{position:absolute;top:2px;right:3px;font-size:8.5px;font-weight:800;line-height:1;color:var(--mu);}
+  .day.sel .mub{color:#ffd37a;}
+  .mu-banner{display:flex;align-items:center;gap:8px;background:var(--mu-soft);color:var(--mu);border-radius:12px;padding:10px 12px;font-weight:700;font-size:13px;margin:0 0 4px;}
+  .mu-banner b{font-size:15px;}
+  .tag.mu{background:var(--mu-soft);color:var(--mu);}
   .dots{display:flex;gap:3px;height:6px;}
   .dot{width:6px;height:6px;border-radius:50%;}
   .dot.b{background:var(--booked);} .dot.e{background:var(--enq);}
@@ -224,20 +235,10 @@ function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('sho
 function dayKey(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function today0(){ const n=new Date(); return new Date(n.getFullYear(),n.getMonth(),n.getDate()); }
 
-// Invoice total / balance (same maths as the billing app)
-function num(v){ return parseFloat((v||'').toString().replace(/,/g,'')) || 0; }
-function summary(data){
-  let total = 0;
-  (data.items||[]).forEach(it=>{
-    let sub = 0;
-    (it.subs||[]).forEach(s=>{ sub += (parseFloat(s.qty)||0) * num(s.rate); });
-    total += (parseFloat(it.qty)||0) * num(it.rate) + sub;
-  });
-  let disc = 0; (data.discounts||[]).forEach(d=>{ disc += num(d.amount); });
-  let adv = 0; (data.advances||[]).forEach(a=>{ adv += num(a.amount); });
-  const net = total - disc;
-  return { total: net, advance: adv, balance: net - adv };
-}
+// Muhurtham (auspicious wedding) days — list lives in muhurtham.js
+const MU_SET = new Set(window.MUHURTHAM_DATES || []);
+const isMu = key => MU_SET.has(key);
+function e_isMu(days){ return days.some(d => isMu(dayKey(d))); }
 
 // ===================== EVENT DATE PARSER =====================
 // The event date is free text, always read day-first. Handles e.g.
@@ -311,7 +312,7 @@ function buildEvents(rows){
     events.push({
       id: r.id, data: d, kind: d.kind === 'quote' ? 'enquiry' : 'booked',
       days, start: days[0] || null, end: days[days.length-1] || null,
-      sum: summary(d)
+      muhurtham: e_isMu(days)
     });
   });
   bookedByDay = new Map();
@@ -396,9 +397,9 @@ function cardHTML(e){
   const venue = esc(d.venueName) || 'No venue set';
   const evTxt = esc(d.eventDate) || '';
   let tags = whenTag(e);
-  let amtLine = fmt(e.sum.total);
+  if(e.muhurtham) tags += '<span class="tag mu">மு Muhurtham</span>';
   if(e.kind === 'booked'){
-    tags += e.sum.balance <= 0 ? '<span class="tag settled">Fully paid</span>' : `<span class="tag bal">Balance ${fmt(e.sum.balance)}</span>`;
+    tags += '<span class="tag settled">Booked</span>';
   } else {
     tags += '<span class="tag enq">Enquiry</span>';
     if(e.clashWith.length){
@@ -415,7 +416,7 @@ function cardHTML(e){
     acts = `<div class="acts"><a href="tel:+${ph}">📞 Call</a><a class="wa" href="https://wa.me/${ph}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 WhatsApp</a></div>`;
   }
   return `<div class="card">${dateBox(e)}<div class="body">
-    <div class="top"><div class="name">${name}</div><div class="amt">${amtLine}</div></div>
+    <div class="top"><div class="name">${name}</div></div>
     <div class="meta">${venue}${evTxt ? ' · ' + evTxt : ''}${d.invNumber ? ' · ' + esc(d.invNumber) : ''}</div>
     <div class="tags">${tags}</div>${acts}</div></div>`;
 }
@@ -456,7 +457,8 @@ function renderCalendar(){
   for(let d=1; d<=dim; d++){
     const k = y + '-' + String(mo+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
     const b = (bookedByDay.get(k)||[]).length, en = (enqByDay.get(k)||[]).length;
-    cells += `<button class="day${k===tk?' today':''}${k===calSel?' sel':''}" onclick="selDay('${k}')">${d}<span class="dots">${b?'<span class="dot b"></span>':''}${en?'<span class="dot e"></span>':''}</span></button>`;
+    const mu = isMu(k);
+    cells += `<button class="day${mu?' mu':''}${k===tk?' today':''}${k===calSel?' sel':''}" onclick="selDay('${k}')">${mu?'<span class="mub">மு</span>':''}${d}<span class="dots">${b?'<span class="dot b"></span>':''}${en?'<span class="dot e"></span>':''}</span></button>`;
   }
   const selBooked = bookedByDay.get(calSel) || [];
   const selEnq = enqByDay.get(calSel) || [];
@@ -467,9 +469,10 @@ function renderCalendar(){
     <div class="cal">
       <div class="cal-head"><button onclick="shiftMonth(-1)">‹</button><div class="t">${MONTH_FULL[mo]} ${y}</div><button onclick="shiftMonth(1)">›</button></div>
       <div class="cal-grid">${cells}</div>
-      <div class="legend"><span><i style="background:var(--booked)"></i>Booked</span><span><i style="background:var(--enq)"></i>Enquiry</span></div>
+      <div class="legend"><span><i style="background:var(--booked)"></i>Booked</span><span><i style="background:var(--enq)"></i>Enquiry</span><span style="color:var(--mu);font-weight:700">மு Muhurtham day</span></div>
     </div>
     <div class="month-h" style="margin-top:18px">${selLbl}</div>
+    ${isMu(calSel) ? '<div class="mu-banner"><b>மு</b> முகூர்த்த நாள் · Muhurtham day</div>' : ''}
     <div class="sec-h b">Booked (${selBooked.length})</div>
     ${selBooked.length ? selBooked.map(cardHTML).join('') : '<div class="free">No booked event — date is free</div>'}
     <div class="sec-h e">Enquiries (${selEnq.length})</div>
