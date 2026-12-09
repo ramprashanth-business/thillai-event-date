@@ -114,6 +114,21 @@
   .tag.today{background:var(--navy-soft);color:#fff;}
   .tag.soon{background:var(--booked-soft);color:var(--booked);}
   .tag.clash{background:var(--danger);color:#fff;}
+  button.tag.clash{border:0;cursor:pointer;font-family:'Manrope',sans-serif;}
+  .stat.c{cursor:pointer;}
+  /* clash sheet */
+  .sheet-bg{position:fixed;inset:0;background:rgba(10,18,32,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center;}
+  .sheet{width:100%;max-width:520px;max-height:82vh;overflow:auto;background:var(--paper);color:var(--text);border-radius:20px 20px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 20px);}
+  .sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+  .sheet-h b{font-family:'Manrope',sans-serif;font-size:16px;}
+  .sheet-h button{border:1px solid var(--line);background:var(--paper);color:var(--text);border-radius:10px;width:36px;height:34px;font-size:16px;}
+  .cl-enq{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;}
+  .cl-enq .n{font-family:'Manrope',sans-serif;font-weight:800;font-size:14.5px;}
+  .cl-enq .m{font-size:12px;color:var(--text-soft);margin-top:2px;}
+  .cl-date{font-family:'Manrope',sans-serif;font-weight:800;font-size:12px;color:var(--danger);margin:12px 0 6px;letter-spacing:.3px;}
+  .cl-book{background:var(--booked-soft);border-radius:10px;padding:9px 11px;margin-bottom:6px;}
+  .cl-book .n{font-weight:700;font-size:13.5px;color:var(--booked);}
+  .cl-book .m{font-size:12px;color:var(--text-soft);margin-top:2px;}
   .tag.settled{background:var(--booked-soft);color:var(--booked);}
   .tag.bal{background:var(--danger-soft);color:var(--danger);}
   .tag.enq{background:var(--enq-soft);color:var(--enq);}
@@ -187,7 +202,7 @@
     <div class="stats">
       <div class="stat b"><div class="l">Booked</div><div class="v" id="stBooked">0</div><div class="s">upcoming events</div></div>
       <div class="stat e"><div class="l">Enquiries</div><div class="v" id="stEnq">0</div><div class="s">upcoming dates</div></div>
-      <div class="stat c"><div class="l">Clashes</div><div class="v" id="stClash">0</div><div class="s">enquiry on booked date</div></div>
+      <div class="stat c" onclick="openAllClashes()"><div class="l">Clashes</div><div class="v" id="stClash">0</div><div class="s">enquiry on booked date · tap</div></div>
     </div>
   </div>
 
@@ -215,6 +230,9 @@
     <div id="calView" class="hidden"></div>
   </div>
 </div>
+<div class="sheet-bg hidden" id="clashModal" onclick="if(event.target===this)closeClash()">
+  <div class="sheet"><div class="sheet-h"><b id="clashTitle">Clash details</b><button onclick="closeClash()">✕</button></div><div id="clashBody"></div></div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -222,6 +240,11 @@
 const SUPABASE_URL = 'https://adtkraowryiitwxyarcv.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkdGtyYW93cnlpaXR3eHlhcmN2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM2NjU0NDQsImV4cCI6MjA5OTI0MTQ0NH0.rZUumTrZPGpdXWr7gJouIHZXWJZRnAc1EhjK6i4GiYY';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ===================== ROLES =====================
+// Employee logins: no client phone numbers (no Call / WhatsApp). Everyone else = admin.
+const EMPLOYEE_EMAILS = ['user@gmail.com'];
+let isEmployee = false;
 
 // ===================== HELPERS =====================
 const $ = id => document.getElementById(id);
@@ -306,8 +329,12 @@ let bookedByDay = new Map(); // dayKey -> [event]
 function buildEvents(rows){
   events = [];
   rows.forEach(r=>{
-    const d = r.data || {};
+    let d = r.data || {};
     if(d.deletedAt) return;
+    if(isEmployee){ // employee never receives client phone numbers
+      d = Object.assign({}, d);
+      Object.keys(d).forEach(k=>{ if(/phone|mobile|whatsapp|contactno|contactnumber/i.test(k)) d[k] = ''; });
+    }
     const days = parseEventDays(d.eventDate);
     events.push({
       id: r.id, data: d, kind: d.kind === 'quote' ? 'enquiry' : 'booked',
@@ -324,10 +351,14 @@ function buildEvents(rows){
     });
   });
   events.forEach(e=>{
-    e.clashWith = [];
+    e.clashWith = []; e.clashDays = [];
     if(e.kind === 'enquiry'){
       const seen = new Set();
-      e.days.forEach(d=>{ (bookedByDay.get(dayKey(d))||[]).forEach(b=>{ if(!seen.has(b.id)){ seen.add(b.id); e.clashWith.push(b); } }); });
+      e.days.forEach(d=>{
+        const bs = bookedByDay.get(dayKey(d)) || [];
+        if(bs.length) e.clashDays.push({ day:d, booked:bs });
+        bs.forEach(b=>{ if(!seen.has(b.id)){ seen.add(b.id); e.clashWith.push(b); } });
+      });
     }
   });
 }
@@ -355,7 +386,7 @@ function pickList(kind){
   if(q){
     list = list.filter(e=>{
       const d = e.data;
-      return ((d.contactName||'')+' '+(d.venueName||'')+' '+(d.eventDate||'')+' '+(d.phoneNo||'')).toLowerCase().includes(q);
+      return ((d.contactName||'')+' '+(d.venueName||'')+' '+(d.eventDate||'')+' '+(isEmployee?'':(d.phoneNo||''))).toLowerCase().includes(q);
     });
   }
   const dated = list.filter(e => e.start), nodate = list.filter(e => !e.start);
@@ -404,12 +435,12 @@ function cardHTML(e){
     tags += '<span class="tag enq">Enquiry</span>';
     if(e.clashWith.length){
       const names = e.clashWith.map(b => esc(b.data.contactName || 'a booking')).slice(0,2).join(', ');
-      tags += `<span class="tag clash">Date booked: ${names}</span>`;
+      tags += `<button class="tag clash" onclick="openClash('${esc(e.id)}')">⚠ Clash: ${names} ›</button>`;
     }
   }
   const ph = phoneDigits(d.phoneNo);
   let acts = '';
-  if(ph){
+  if(ph && !isEmployee){
     const msg = e.kind === 'enquiry'
       ? `Hi ${d.contactName||''}, following up on your enquiry${d.eventDate ? ' for ' + d.eventDate : ''} with Thillai Decors and Events. Please let us know if you would like to confirm.`
       : `Hi ${d.contactName||''}, this is Thillai Decors and Events regarding your event${d.eventDate ? ' on ' + d.eventDate : ''}.`;
@@ -496,6 +527,35 @@ function render(){
   if(isCal) renderCalendar(); else renderList();
 }
 
+function clashBlock(e){
+  const d = e.data;
+  let h = `<div class="cl-enq"><div class="n">${esc(d.contactName)||'Untitled enquiry'} <span style="font-weight:600;color:var(--enq)">(Enquiry)</span></div>
+    <div class="m">${esc(d.venueName)||'No venue set'}${d.eventDate ? ' · ' + esc(d.eventDate) : ''}</div>`;
+  e.clashDays.forEach(c=>{
+    h += `<div class="cl-date">📅 ${WD[c.day.getDay()]}, ${c.day.getDate()} ${MON_SHORT[c.day.getMonth()]} ${c.day.getFullYear()} — already booked</div>`;
+    c.booked.forEach(b=>{
+      const bd = b.data;
+      h += `<div class="cl-book"><div class="n">${esc(bd.contactName)||'Booked event'}</div>
+        <div class="m">${esc(bd.venueName)||'No venue set'}${bd.eventDate ? ' · ' + esc(bd.eventDate) : ''}${bd.invNumber ? ' · ' + esc(bd.invNumber) : ''}</div></div>`;
+    });
+  });
+  return h + '</div>';
+}
+function openClash(id){
+  const e = events.find(x => String(x.id) === String(id));
+  if(!e || !e.clashDays.length) return;
+  $('clashTitle').textContent = 'Date clash';
+  $('clashBody').innerHTML = clashBlock(e);
+  $('clashModal').classList.remove('hidden');
+}
+function openAllClashes(){
+  const list = events.filter(e => e.kind==='enquiry' && e.end && e.end >= today0() && e.clashDays.length).sort((a,b)=>a.start-b.start);
+  $('clashTitle').textContent = 'Upcoming clashes (' + list.length + ')';
+  $('clashBody').innerHTML = list.length ? list.map(clashBlock).join('') : '<div class="free">No clashes — no enquiry is on a booked date 🎉</div>';
+  $('clashModal').classList.remove('hidden');
+}
+function closeClash(){ $('clashModal').classList.add('hidden'); }
+
 function setTab(t){ tab = t; render(); window.scrollTo({top:0}); }
 function setRange(r){ range = r; render(); }
 function shiftMonth(n){ calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth()+n, 1); renderCalendar(); }
@@ -509,6 +569,7 @@ async function approvedOrBlock(){
   try{
     const { data:{ user } } = await sb.auth.getUser();
     if(!user) return false;
+    isEmployee = EMPLOYEE_EMAILS.includes(String(user.email||'').toLowerCase());
     const { data, error } = await sb.from('profiles').select('approved, rejected').eq('id', user.id).maybeSingle();
     if(!error && data && data.approved === false){
       await sb.auth.signOut();
@@ -530,7 +591,7 @@ async function doLogin(){
   if(!(await approvedOrBlock())){ showLogin(); return; }
   showApp(); await loadData();
 }
-async function doLogout(){ await sb.auth.signOut(); events = []; showLogin(); }
+async function doLogout(){ await sb.auth.signOut(); events = []; isEmployee = false; closeClash(); showLogin(); }
 
 async function init(){
   const { data:{ session } } = await sb.auth.getSession();

@@ -1,6 +1,6 @@
 // Thillai Events — app-shell service worker (network-first, same-origin GET only).
 // Bump CACHE_NAME whenever index.html changes so phones pick up the new version.
-const CACHE_NAME = 'thillai-events-shell-v2';
+const CACHE_NAME = 'thillai-events-shell-v3';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './muhurtham.js', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
